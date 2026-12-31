@@ -1,3 +1,5 @@
+![Project banner](docs/assets/banner.svg)
+
 # CPR Backtesting
 
 Offline intraday strategy research for Nifty/Bank Nifty and earlier equity tools.
@@ -86,3 +88,16 @@ The runner retrieves the current NSE EQ instrument list from Kite, downloads fiv
 Results go to `cpr_results/<start>_<end>/` with a universe, candle files, individual trade ledgers, a summary and an error list. Each instrument starts with ₹1 lakh by default. The summary is not a combined portfolio return. Use `--capital` to change the starting amount per instrument.
 
 To resume on a later date, use the same `--days` and `--end YYYY-MM-DD` shown in the results folder name, and reuse the same directory. Cached candles are reused. Failed downloads are retried on the next run. Data coverage and missing sessions still need review.
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+  CSV["Your OHLCV CSV"] --> Validate["Session / candle validation"]
+  Validate --> Signals["Completed-candle signals"]
+  Signals --> Sim["Offline next-open simulation"]
+  Costs["Costs + slippage assumptions"] --> Sim
+  Sim --> Ledger["Trade ledger + summary"]
+```
+
+[Publication verification](VERIFICATION.md) · [GitHub profile](https://github.com/pratyushsetu28)
