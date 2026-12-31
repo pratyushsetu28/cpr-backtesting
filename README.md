@@ -41,7 +41,7 @@ This repository compares long-only intraday strategies. The batch runner default
 
 The EMA, Bollinger, Donchian and RSI calculations use the MIT licensed [ta library](https://github.com/bukosabino/ta). Indicators restart each session. These settings are research hypotheses and have no measured profitability here.
 
-All three enter at the next candle open and share the stop, target and cost assumptions described below. Each strategy and stock is simulated independently. The batch summary includes a strategy column and trade ledgers are separated by strategy. VWAP requires a `volume` column in CSV data.
+These strategies enter at the next candle open and share the stop, target and cost assumptions described below. Each strategy and stock is simulated independently. The batch summary includes a strategy column and trade ledgers are separated by strategy. VWAP requires a `volume` column in CSV data.
 
 ## Sources and attribution
 
@@ -101,3 +101,42 @@ flowchart LR
 ```
 
 [Publication verification](VERIFICATION.md) · [GitHub profile](https://github.com/pratyushsetu28)
+
+## Implementation walkthrough
+### Read the code in this order
+
+| File | Purpose |
+| --- | --- |
+| `cpr_backtest.py` | CSV loading, complete-session validation, core CPR simulation and trade-ledger output |
+| `strategies.py` | Alternative indicator signal definitions |
+| `cpr_batch.py` | Provider-backed instrument batch research |
+| `cpr_login.py` | Optional interactive provider session launcher |
+| `public_cpr.py` | Public-data download/cache research path |
+| `index_cpr.py`, `kite_index.py` | Index-focused research paths |
+| `research/`, `INDEX_RESEARCH.md` | Exploratory reports and methodological context |
+
+### Why timing matters
+
+The previous completed session supplies high, low and close. CPR levels are `P=(H+L+C)/3`, `BC=(H+L)/2` and `TC=2P-BC`; the upper central level is `max(BC, TC)`. A crossing is confirmed only after a five-minute candle closes. Entry is simulated at the **next** candle's open, preventing the signal from using a closing price as if it were known earlier.
+
+That timing choice addresses one source of look-ahead bias. It does not resolve missing sessions, survivorship bias, corporate actions, parameter overfitting or uncertain within-candle stop/target ordering. The simulator's pessimistic stop-first assumption is explicit in the rules above. A 75-candle session requirement can skip real shortened sessions; review the calendar for your dataset.
+
+### Minimal offline run
+
+Supply your own schema-compatible CSV with at least two complete consecutive trading sessions: one session for reference levels and another for signal evaluation. For the broader strategies include volume as well:
+
+```text
+timestamp,open,high,low,close,volume
+```
+
+```sh
+python cpr_backtest.py your_5min.csv --capital 100000 --out trades.csv
+```
+
+The command prints a summary and writes individual trade records. Starting equity is per instrument in batch runs, so adding instrument returns is not a capital-constrained portfolio backtest. Flat fee/slippage parameters are illustrative; profit taxes, market impact and precise order-book fills are outside the core model.
+
+### Verification and references
+
+A fresh dependency installation, CLI help and a synthetic **three-session, 75-candles-per-session** offline run passed. This checks the software path with controlled data. It does not verify provider downloads, market performance or live execution; this repository has no live order execution. Published exploratory reports use limited historical samples and should be read alongside their coverage assumptions.
+
+The source references to the `ta` library, provider documentation and CPR/VWAP material above explain the implemented indicators. No new financial research paper or performance claim is asserted. [Publication verification](VERIFICATION.md) records the actual local checks, and [CI setup](.github/CI-SETUP.md) explains the inactive workflow example.
